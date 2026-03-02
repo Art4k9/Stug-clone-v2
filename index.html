@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>STUG — Tank Battle</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#04070a;}
+body{cursor:none;}
+canvas{display:block;}
+#ui{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;font-family:'Oswald',sans-serif;}
+
+/* ── SHARED OVERLAY ─────────────────────────── */
+.overlay{
+  position:absolute;inset:0;pointer-events:all;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+  background:radial-gradient(ellipse at 50% 40%,#0d1a0a 0%,#030506 100%);
+}
+.logo{font-size:86px;letter-spacing:18px;color:#8ebc50;font-weight:700;
+  text-shadow:0 0 60px #28882044,0 0 120px #10440422;}
+.sub-line{font-size:12px;letter-spacing:5px;color:#344828;}
+.overlay-btn{
+  padding:12px 50px;background:#0f1e0a;border:1px solid #375018;
+  color:#68b030;font-family:'Oswald';font-size:18px;letter-spacing:5px;
+  cursor:pointer;transition:all .2s;pointer-events:all;
+}
+.overlay-btn:hover{background:#1a3212;border-color:#5a9028;color:#90e048;}
+
+/* ── NICK SCREEN ─────────────────────────────── */
+#nick-screen .nick-box{
+  display:flex;flex-direction:column;align-items:center;gap:12px;
+}
+#nick-screen label{font-size:11px;letter-spacing:4px;color:#456030;}
+#nick-input{
+  background:#08100a;border:1px solid #2a4018;
+  color:#90d850;font-family:'Oswald';font-size:26px;letter-spacing:6px;
+  text-align:center;padding:10px 24px;outline:none;width:300px;
+  caret-color:#90d850;
+}
+#nick-input::placeholder{color:#223018;font-size:18px;}
+#nick-input:focus{border-color:#5a9028;box-shadow:0 0 16px #28881022;}
+
+/* ── SELECT SCREEN ───────────────────────────── */
+.tank-cards{display:flex;gap:18px;}
+.tank-card{
+  width:148px;padding:16px;background:rgba(6,12,4,.92);
+  border:1px solid #1c2c12;display:flex;flex-direction:column;
+  align-items:center;gap:9px;cursor:pointer;transition:all .18s;
+}
+.tank-card:hover,.tank-card.sel{
+  border-color:#547828;background:rgba(14,26,8,.96);transform:translateY(-3px);
+}
+.tank-card canvas{background:#080e06;border:1px solid #141e0e;}
+.tank-card h3{font-size:13px;letter-spacing:3px;color:#88b450;}
+.stat-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.stat-lbl{font-size:8px;letter-spacing:1px;color:#406028;white-space:nowrap;}
+.stat-bar{flex:1;height:4px;background:#0c0e08;border-radius:1px;overflow:hidden;}
+.stat-fill{height:100%;background:linear-gradient(90deg,#2a7018,#58bc28);border-radius:1px;}
+.tank-desc{font-size:8px;letter-spacing:1px;color:#304020;text-align:center;margin-top:2px;}
+
+/* ── HUD ─────────────────────────────────────── */
+#hud-top{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;}
+.cp-box{width:84px;text-align:center;}
+.cp-lbl{font-size:8px;letter-spacing:3px;color:#445830;margin-bottom:2px;}
+.cp-bar-o{height:6px;background:#070d04;border:1px solid #182010;border-radius:1px;overflow:hidden;}
+.cp-bar-i{height:100%;width:50%;transition:width .35s,background .35s;background:#2c4818;}
+.cp-own{font-size:8px;margin-top:2px;letter-spacing:2px;color:#3c5030;}
+.score-box{background:rgba(4,8,3,.9);border:1px solid #142010;padding:4px 14px;text-align:center;min-width:88px;}
+.score-box .lbl{font-size:8px;letter-spacing:3px;color:#384828;}
+.score-box .val{font-size:22px;color:#84b050;line-height:1.1;}
+
+#hud-bottom{position:absolute;bottom:16px;left:16px;display:flex;flex-direction:column;gap:5px;}
+.bar-grp{display:flex;flex-direction:column;}
+.bar-lbl{font-size:8px;letter-spacing:3px;color:#445830;margin-bottom:2px;}
+.bar-o{background:#060c04;border:1px solid #122010;border-radius:1px;overflow:hidden;}
+#hp-o{width:200px;height:12px;}
+#hp-i{height:100%;width:100%;background:linear-gradient(90deg,#24781a,#54be20);transition:width .2s,background .2s;}
+#hp-txt{font-family:'Share Tech Mono';font-size:10px;color:#74a840;margin-top:2px;}
+#boost-o{width:120px;height:6px;}
+#boost-i{height:100%;width:100%;background:linear-gradient(90deg,#1c5068,#24989c);transition:width .15s;}
+#reload-o{width:160px;height:6px;}
+#reload-i{height:100%;width:0%;background:linear-gradient(90deg,#746018,#b8a820);transition:width .1s;}
+#reload-lbl{font-size:8px;letter-spacing:3px;color:#445830;margin-bottom:2px;}
+#ammo{display:flex;gap:4px;margin-top:3px;}
+.pip{width:10px;height:15px;background:#9e8c1a;border-radius:1px;transition:background .15s,opacity .15s;}
+.pip.empty{background:#101808;opacity:.4;}
+
+/* ── ARMOR INDICATOR ─────────────────────────── */
+#armor-ind{
+  position:absolute;bottom:16px;left:230px;
+  width:64px;height:64px;
+}
+
+/* ── MINIMAP ──────────────────────────────────── */
+#minimap{position:absolute;bottom:16px;right:16px;border:1px solid #122010;}
+
+/* ── KILL FEED ───────────────────────────────── */
+#kf{position:absolute;top:66px;right:16px;display:flex;flex-direction:column;gap:3px;align-items:flex-end;}
+.kfe{background:rgba(3,6,2,.92);border-left:2px solid #1e3010;padding:3px 9px;
+  font-family:'Share Tech Mono';font-size:10px;color:#58883c;
+  animation:kfIn 4s ease forwards;white-space:nowrap;}
+.kfe.me{border-left-color:#5a9828;color:#80c050;}
+.kfe.ric{border-left-color:#c0a020;color:#d0b030;}
+@keyframes kfIn{0%{opacity:0;transform:translateX(12px)}8%{opacity:1;transform:translateX(0)}75%{opacity:1}100%{opacity:0}}
+
+/* ── DAMAGE NUMBERS ──────────────────────────── */
+.dmg{position:absolute;font-family:'Share Tech Mono';font-weight:700;pointer-events:none;
+  animation:dmgUp .85s ease forwards;}
+@keyframes dmgUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-42px)}}
+
+/* ── VARIOUS ─────────────────────────────────── */
+#hit-flash{position:absolute;inset:0;background:rgba(200,40,20,0);pointer-events:none;transition:background .08s;}
+#crosshair{position:absolute;pointer-events:none;transform:translate(-50%,-50%);}
+
+#scoreboard{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:rgba(2,6,1,.96);border:1px solid #1c2c10;padding:20px 28px;
+  display:none;min-width:360px;}
+#scoreboard h2{font-size:15px;letter-spacing:5px;color:#70a840;margin-bottom:12px;text-align:center;}
+.sb-row{display:flex;justify-content:space-between;gap:18px;
+  font-family:'Share Tech Mono';font-size:11px;color:#486038;
+  padding:3px 0;border-bottom:1px solid #122010;}
+.sb-me{color:#88d050;}
+.sb-ally{color:#50a060;}
+.sb-head{color:#2c4018;font-size:9px;letter-spacing:2px;padding-bottom:5px;}
+
+/* ── DEATH SCREEN ────────────────────────────── */
+#death-screen{position:absolute;inset:0;background:rgba(0,0,0,.82);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;pointer-events:all;}
+#death-screen h1{font-size:52px;color:#b81408;letter-spacing:8px;text-shadow:0 0 25px #880000;}
+#death-info{font-size:11px;color:#486038;letter-spacing:3px;}
+#death-tank-label{font-size:10px;letter-spacing:3px;color:#405028;margin-top:4px;}
+#death-tank-sel{display:flex;gap:10px;margin-top:2px;}
+.dt-card{
+  padding:8px 14px;background:#080e04;border:1px solid #1c2810;
+  color:#628040;font-family:'Oswald';font-size:13px;letter-spacing:2px;
+  cursor:pointer;transition:all .18s;text-align:center;
+}
+.dt-card:hover,.dt-card.sel{background:#122008;border-color:#4a7820;color:#90c050;}
+.dt-card .dt-sub{font-size:8px;letter-spacing:1px;color:#3a5020;margin-top:2px;}
+#respawn-btn{padding:10px 36px;background:#0e2206;border:1px solid #2c5008;
+  color:#68b828;font-family:'Oswald';font-size:15px;letter-spacing:4px;
+  cursor:pointer;transition:all .2s;margin-top:6px;}
+#respawn-btn:hover{background:#1a3a0c;border-color:#4e880e;}
+
+#notify{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:28px;color:#88b848;letter-spacing:6px;font-weight:700;
+  text-shadow:0 0 18px #50902888;pointer-events:none;opacity:0;transition:opacity .35s;}
+#streak{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);
+  font-size:42px;color:#f0c810;letter-spacing:4px;font-weight:700;
+  text-shadow:0 0 30px #e07000aa;pointer-events:none;opacity:0;transition:opacity .28s;}
+#ric-msg{position:absolute;top:38%;right:24px;
+  font-size:15px;color:#c8a820;letter-spacing:3px;font-weight:600;
+  text-shadow:0 0 12px #a07000;pointer-events:none;opacity:0;transition:opacity .2s;}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="ui">
+
+  <!-- NICK SCREEN -->
+  <div id="nick-screen" class="overlay">
+    <div class="logo">STUG</div>
+    <p class="sub-line">БРОНЕТАНКОВЫЙ БОЙ</p>
+    <div class="nick-box">
+      <label>ВВЕДИТЕ НИК</label>
+      <input id="nick-input" maxlength="14" placeholder="КОМАНДИР" spellcheck="false" autocomplete="off"/>
+    </div>
+    <button class="overlay-btn" id="nick-btn">ДАЛЕЕ →</button>
+    <p class="sub-line" style="font-size:10px">[WASD] движ  [SHIFT] буст  [ЛКМ] огонь  [TAB] счёт</p>
+  </div>
+
+  <!-- SELECT SCREEN -->
+  <div id="select-screen" class="overlay" style="display:none;">
+    <div class="logo" style="font-size:62px">ВЫБОР ТЕХНИКИ</div>
+    <div class="tank-cards" id="card-cont"></div>
+    <button class="overlay-btn" id="start-btn">В БОЙ</button>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud-top">
+    <div class="cp-box"><div class="cp-lbl">ALPHA</div><div class="cp-bar-o"><div class="cp-bar-i" id="cpb0"></div></div><div class="cp-own" id="cpo0">НЕЙТР.</div></div>
+    <div class="score-box"><div class="lbl">УБИЙСТВА</div><div class="val" id="kills-v">0</div></div>
+    <div class="score-box" style="min-width:68px"><div class="lbl">РАНГ</div><div class="val" id="rank-v" style="font-size:15px;padding-top:5px">РЯД.</div></div>
+    <div class="score-box" style="min-width:54px"><div class="lbl">ВРЕМЯ</div><div class="val" id="time-v" style="font-size:15px;padding-top:5px">0:00</div></div>
+    <div class="cp-box"><div class="cp-lbl">BRAVO</div><div class="cp-bar-o"><div class="cp-bar-i" id="cpb1"></div></div><div class="cp-own" id="cpo1">НЕЙТР.</div></div>
+    <div class="cp-box"><div class="cp-lbl">CHARLIE</div><div class="cp-bar-o"><div class="cp-bar-i" id="cpb2"></div></div><div class="cp-own" id="cpo2">НЕЙТР.</div></div>
+  </div>
+
+  <div id="hud-bottom">
+    <div class="bar-grp"><div class="bar-lbl">БРОНЯ</div><div class="bar-o" id="hp-o"><div id="hp-i"></div></div><div id="hp-txt">100/100</div></div>
+    <div class="bar-grp"><div class="bar-lbl">БУСТ [SHIFT]</div><div class="bar-o" id="boost-o"><div id="boost-i"></div></div></div>
+    <div class="bar-grp"><div id="reload-lbl" class="bar-lbl">ГОТОВ ●</div><div class="bar-o" id="reload-o"><div id="reload-i"></div></div></div>
+    <div id="ammo"></div>
+  </div>
+
+  <canvas id="armor-ind" width="64" height="64"></canvas>
+  <canvas id="minimap" width="168" height="112"></canvas>
+  <div id="kf"></div>
+  <div id="hit-flash"></div>
+  <svg id="crosshair" width="30" height="30" viewBox="0 0 30 30">
+    <circle cx="15" cy="15" r="7" fill="none" stroke="#88f840" stroke-width="1" opacity=".72"/>
+    <line x1="15" y1="1" x2="15" y2="8" stroke="#88f840" stroke-width="1" opacity=".6"/>
+    <line x1="15" y1="22" x2="15" y2="29" stroke="#88f840" stroke-width="1" opacity=".6"/>
+    <line x1="1" y1="15" x2="8" y2="15" stroke="#88f840" stroke-width="1" opacity=".6"/>
+    <line x1="22" y1="15" x2="29" y2="15" stroke="#88f840" stroke-width="1" opacity=".6"/>
+    <circle cx="15" cy="15" r="1.3" fill="#88f840" opacity=".8"/>
+  </svg>
+
+  <div id="scoreboard">
+    <h2>ТАБЛИЦА СЧЁТА [TAB]</h2>
+    <div class="sb-row sb-head"><span>ИМЯ</span><span>КОМАНДА</span><span>УБ</span><span>СМ</span><span>ОЧК</span></div>
+    <div id="sb-rows"></div>
+  </div>
+
+  <div id="death-screen">
+    <h1>УНИЧТОЖЕН</h1>
+    <div id="death-info">УБИЙСТВ В ЖИЗНИ: 0</div>
+    <div id="death-tank-label">ВЫБЕРИ ТАНК НА СЛЕДУЮЩУЮ ЖИЗНЬ:</div>
+    <div id="death-tank-sel"></div>
+    <button id="respawn-btn" onclick="respawnPlayer()">ВОЗРОДИТЬСЯ</button>
+  </div>
+
+  <div id="notify"></div>
+  <div id="streak"></div>
+  <div id="ric-msg">РИКОШЕТ!</div>
+</div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════
+//  STUG.io Clone v3  —  Offline  |  Team Battle
+// ════════════════════════════════════════════════════
+const gc = document.getElementById('gameCanvas');
+const ctx = gc.getContext('2d');
+const mmC = document.getElementById('minimap');
+const mmc = mmC.getContext('2d');
+const armorC = document.getElementById('armor-ind');
+const armorCtx = armorC.getContext('2d');
+gc.width = innerWidth; gc.height = innerHeight;
+window.addEventListener('resize', () => { gc.width = innerWidth; gc.height = innerHeight; });
+
+// ── CONSTANTS ──────────────────────────────────────
+const T = 52;
+const COLS = 60, ROWS = 40;
+const WW = COLS * T, WH = ROWS * T;
+const PI = Math.PI, TAU = PI * 2;
+const SHELL_SPD = 560;
+const RICOCHET_THRESH = 68 * PI / 180; // 68° from normal
+
+// ── MAP ────────────────────────────────────────────
+// # wall  . open  C capture point
+const RAW = [
+"############################################################",
+"#..........................................................#",
+"#....####..####..................####..####.............###.#",
+"#....#..#..#..#..................#..#..#..#.............#.#.#",
+"#....####..####..................####..####.............###.#",
+"#..........................................................#",
+"#..........................................................#",
+"#.......####.....####....................####............###.#",
+"#.......#..#.....#..#....................#..#............###.#",
+"#.......####.....####....................####............###.#",
+"#..........................................................#",
+"#...###.............####.....####...........###.........###.#",
+"#...#.#.............#..#.....#..#...........#.#.........###.#",
+"#...###.............####.....####...........###.........###.#",
+"#..........................................................#",
+"#.........C...............................................C..#",
+"#..........................................................#",
+"#...###....###....###....###....###....###....###..........#",
+"#...###....###....###....###....###....###....###..........#",
+"#..........................................................#",
+"#..........................................................#",
+"#..........................................................#",
+"#...###....###....###....###....###....###....###..........#",
+"#...###....###....###....###....###....###....###..........#",
+"#..........................................................#",
+"#.........C...............................................C..#",
+"#..........................................................#",
+"#...###.............####.....####...........###.........###.#",
+"#...#.#.............#..#.....#..#...........#.#.........###.#",
+"#...###.............####.....####...........###.........###.#",
+"#..........................................................#",
+"#.......####.....####....................####............###.#",
+"#.......#..#.....#..#....................#..#............###.#",
+"#.......####.....####....................####............###.#",
+"#..........................................................#",
+"#..........................................................#",
+"#....####..####........C.............####..####............#",
+"#....#..#..#..#..................#..#..#..#.............#.#.#",
+"#....####..####..................####..####.............###.#",
+"#..........................................................#",
+"############################################################",
+];
+
+const tiles = [];
+for (let r = 0; r < ROWS; r++) {
+  tiles[r] = [];
+  for (let c = 0; c < COLS; c++) {
+    tiles[r][c] = (RAW[r]?.[c] ?? '#') === '#' ? 1 : 0;
+  }
+}
+const CP_DEFS = [];
+for (let r = 0; r < ROWS; r++)
+  for (let c = 0; c < COLS; c++)
+    if (RAW[r]?.[c] === 'C') CP_DEFS.push({ x: c * T + T / 2, y: r * T + T / 2 });
+
+// Precompute tile decorations (seeded per tile)
+const TDECO = new Uint32Array(ROWS * COLS);
+for (let r = 0; r < ROWS; r++)
+  for (let c = 0; c < COLS; c++)
+    TDECO[r * COLS + c] = Math.abs((r * 1237 + c * 4567 + r * c * 91) | 0);
+
+function tileAt(c, r) { return (c < 0 || c >= COLS || r < 0 || r >= ROWS) ? 1 : tiles[r][c]; }
+function wallAt(wx, wy) { return tileAt(Math.floor(wx / T), Math.floor(wy / T)) === 1; }
+function circleVsWalls(cx, cy, r) {
+  const tc = Math.floor(cx / T), tr = Math.floor(cy / T);
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!tileAt(tc + dc, tr + dr)) continue;
+    const wx = (tc + dc) * T, wy = (tr + dr) * T;
+    const nx = clamp(cx, wx, wx + T), ny = clamp(cy, wy, wy + T);
+    if ((cx - nx) ** 2 + (cy - ny) ** 2 < r * r) return true;
+  }
+  return false;
+}
+function hasWallBetween(ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  const steps = Math.ceil(d / T);
+  for (let i = 1; i < steps; i++) {
+    const f = i / steps;
+    if (wallAt(ax + dx * f, ay + dy * f)) return true;
+  }
+  return false;
+}
+
+// ── MATH ───────────────────────────────────────────
+function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+function angleDiff(a, b) { let d = b - a; while (d > PI) d -= TAU; while (d < -PI) d += TAU; return d; }
+function dist(ax, ay, bx, by) { return Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2); }
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+// ── TANK TYPES ─────────────────────────────────────
+// frontSlope / sideSlope = armor inclination angle (for ricochet calc)
+const TYPES = {
+  light: {
+    name: 'ЛЁГКИЙ', desc: 'Скорость и буст', hp: 70, spd: 188, rot: 2.5, reload: 1.5, dmg: 24, brl: 33,
+    bw: 16, bh: 21, aF: .38, aS: .78, aR: 2.0, boostMax: 4.2, boostDrn: 1.2, boostSpd: 295,
+    bodyCol: '#3a6a26', turrCol: '#2a4f18', trkCol: '#161410',
+    frontSlope: 20 * PI / 180, sideSlope: 10 * PI / 180,
+  },
+  medium: {
+    name: 'СРЕДНИЙ', desc: 'Баланс всего', hp: 100, spd: 142, rot: 1.95, reload: 2.0, dmg: 32, brl: 35,
+    bw: 19, bh: 25, aF: .26, aS: .66, aR: 2.0, boostMax: 3, boostDrn: 1.5, boostSpd: 225,
+    bodyCol: '#3d6b28', turrCol: '#2d5420', trkCol: '#181410',
+    frontSlope: 30 * PI / 180, sideSlope: 15 * PI / 180,
+  },
+  heavy: {
+    name: 'ТЯЖЁЛЫЙ', desc: 'Максимальный рикошет', hp: 155, spd: 88, rot: 1.3, reload: 3.1, dmg: 50, brl: 38,
+    bw: 23, bh: 29, aF: .15, aS: .5, aR: 1.6, boostMax: 1.5, boostDrn: 2.1, boostSpd: 148,
+    bodyCol: '#4a5828', turrCol: '#3a4818', trkCol: '#181410',
+    frontSlope: 40 * PI / 180, sideSlope: 22 * PI / 180,
+  },
+};
+
+// ── PARTICLES ──────────────────────────────────────
+const parts = [];
+function pAdd(x, y, n, cA, cB, spd = 120, life = .7, sz = 3, smoke = false) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, s = spd * (.3 + Math.random() * .7);
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, ml: life, sz: sz * (.5 + Math.random()), cA, cB, smoke });
+  }
+}
+function pFlash(x, y, ang) {
+  for (let i = 0; i < 10; i++) {
+    const a = ang + (Math.random() - .5) * .9, s = 160 + Math.random() * 130;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .18, ml: .18, sz: 2 + Math.random() * 4, cA: '#ffee88', cB: '#ff8800', smoke: false });
+  }
+}
+function pSmoke(x, y) {
+  if (Math.random() > .14) return;
+  const a = Math.random() * TAU, s = 8 + Math.random() * 16;
+  parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: .8 + Math.random() * .5, ml: 1.4, sz: 4 + Math.random() * 7, cA: '#504e3c', cB: '#1e1c10', smoke: true });
+}
+function pRicochet(x, y) {
+  for (let i = 0; i < 8; i++) {
+    const a = Math.random() * TAU, s = 80 + Math.random() * 100;
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: .35, ml: .35, sz: 2 + Math.random() * 2, cA: '#ffffff', cB: '#ffdd20', smoke: false });
+  }
+}
+function pTick(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i];
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= p.smoke ? .8 : .87; p.vy *= p.smoke ? .8 : .87;
+    if (p.smoke) p.sz += dt * 3.5;
+    p.life -= dt;
+    if (p.life <= 0) parts.splice(i, 1);
+  }
+}
+function pDraw(ox, oy) {
+  for (const p of parts) {
+    const t = p.life / p.ml;
+    ctx.globalAlpha = p.smoke ? t * .28 : t * .88;
+    ctx.fillStyle = t > .5 ? p.cA : p.cB;
+    ctx.beginPath(); ctx.arc(p.x - ox, p.y - oy, p.sz * (p.smoke ? 1 : t), 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ── SHELLS ─────────────────────────────────────────
+const shells = [];
+const craters = [];
+function shootShell(x, y, ang, ownerId, stats) {
+  shells.push({ x, y, ang, vx: Math.cos(ang) * SHELL_SPD, vy: Math.sin(ang) * SHELL_SPD, ownerId, team: stats._team || 0, dmg: stats.dmg, bounces: 0, life: 4, trail: [] });
+  pFlash(x, y, ang);
+}
+
+function shellsTick(dt) {
+  let ricThisFrame = false;
+  outer: for (let i = shells.length - 1; i >= 0; i--) {
+    const s = shells[i];
+    s.life -= dt; if (s.life <= 0) { shells.splice(i, 1); continue; }
+    s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 14) s.trail.shift();
+
+    const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt;
+    const hx = wallAt(nx, s.y), hy = wallAt(s.x, ny);
+    if (hx || hy) {
+      if (s.bounces >= 3) { pAdd(s.x, s.y, 8, '#ffaa44', '#884422', 80, .4); craters.push({ x: s.x, y: s.y, l: 14 }); shells.splice(i, 1); continue; }
+      s.bounces++;
+      pAdd(s.x, s.y, 5, '#ffff88', '#ff8800', 55, .28);
+      craters.push({ x: s.x, y: s.y, l: 10 });
+      if (hx && !hy) s.vx = -s.vx; else if (!hx && hy) s.vy = -s.vy; else { s.vx = -s.vx; s.vy = -s.vy; }
+      s.ang = Math.atan2(s.vy, s.vx); continue;
+    }
+    s.x = nx; s.y = ny;
+
+    for (const tk of allTanks()) {
+      if (!tk.alive || tk.id === s.ownerId) continue;
+      // Friendly fire check: same team shells don't hit teammates
+      if (tk.team === s.team) continue;
+      const st = tk.stats;
+      if (dist(s.x, s.y, tk.x, tk.y) < st.bh + 5) {
+        const ia = Math.atan2(s.vy, s.vx);
+        const rel = Math.abs(angleDiff(ia, tk.bodyAngle + PI));
+
+        // ── ARMOR RICOCHET CHECK ──────────────────
+        // Determine hit face and its outward normal + slope angle
+        let faceNormalAng, faceSlope;
+        if (rel < PI / 3) {
+          // Front face
+          faceNormalAng = tk.bodyAngle;
+          faceSlope = st.frontSlope;
+        } else if (rel > 2 * PI / 3) {
+          // Rear face — no slope, never ricochet
+          faceNormalAng = tk.bodyAngle + PI;
+          faceSlope = 0;
+        } else {
+          // Side face
+          const cross = Math.sin(ia - tk.bodyAngle);
+          faceNormalAng = tk.bodyAngle + (cross > 0 ? -PI / 2 : PI / 2);
+          faceSlope = st.sideSlope;
+        }
+
+        if (faceSlope > 0) {
+          // Compute incidence angle: angle between -shellDir and face normal
+          const fnx = Math.cos(faceNormalAng), fny = Math.sin(faceNormalAng);
+          const sdx = Math.cos(ia), sdy = Math.sin(ia);
+          const cosInc = clamp(-(sdx * fnx + sdy * fny), -1, 1);
+          const incAngle = Math.acos(cosInc);
+          const effectiveInc = incAngle + faceSlope;
+
+          if (effectiveInc > RICOCHET_THRESH) {
+            // ── RICOCHET ───────────────────────────
+            s.bounces++;
+            if (s.bounces > 4) { shells.splice(i, 1); continue outer; }
+            const dot = sdx * fnx + sdy * fny;
+            s.vx = (sdx - 2 * dot * fnx) * SHELL_SPD * 0.82;
+            s.vy = (sdy - 2 * dot * fny) * SHELL_SPD * 0.82;
+            s.ang = Math.atan2(s.vy, s.vx);
+            pRicochet(s.x, s.y);
+            if (!ricThisFrame && (tk === player || s.ownerId === player?.id)) {
+              ricThisFrame = true;
+              showRicochetMsg();
+            }
+            continue outer;
+          }
+        }
+        // ── DAMAGE ───────────────────────────────
+        let mult;
+        if (rel < PI / 3) mult = st.aF;
+        else if (rel < 2 * PI / 3) mult = st.aS;
+        else mult = st.aR;
+        const dmg = Math.round(s.dmg * mult);
+        tk.takeDamage(dmg, s.ownerId);
+        pAdd(s.x, s.y, mult >= 1.5 ? 20 : 12, '#ff6622', '#882200', 100, .5);
+        spawnDmgNum(s.x, s.y - st.bh, dmg, mult >= 1.5);
+        shells.splice(i, 1); continue outer;
+      }
+    }
+  }
+}
+function shellsDraw(ox, oy) {
+  for (const s of shells) {
+    for (let ti = 0; ti < s.trail.length; ti++) {
+      ctx.globalAlpha = (ti / s.trail.length) * .4;
+      ctx.fillStyle = '#ffdd88';
+      ctx.beginPath(); ctx.arc(s.trail[ti].x - ox, s.trail[ti].y - oy, 2, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(s.x - ox, s.y - oy); ctx.rotate(s.ang);
+    ctx.fillStyle = '#ffee55'; ctx.fillRect(-9, -3, 18, 6);
+    ctx.fillStyle = '#ff8800'; ctx.fillRect(-9, -3, 5, 6);
+    ctx.restore();
+  }
+}
+
+// ── DAMAGE NUMBERS ─────────────────────────────────
+function spawnDmgNum(wx, wy, dmg, crit) {
+  const el = document.createElement('div');
+  el.className = 'dmg';
+  el.textContent = (crit ? '💥' : '') + dmg;
+  el.style.cssText = `color:${crit ? '#ff8822' : dmg > 22 ? '#ffcc22' : '#aacc88'};font-size:${crit ? 17 : 12}px;left:${wx - camX - 16}px;top:${wy - camY - 16}px`;
+  document.getElementById('ui').appendChild(el);
+  setTimeout(() => el.remove && el.remove(), 880);
+}
+
+// ── REPAIR KITS ────────────────────────────────────
+const repKits = [];
+[[10*T+T/2,20*T+T/2],[30*T+T/2,7*T+T/2],[30*T+T/2,33*T+T/2],[50*T+T/2,20*T+T/2],
+ [16*T+T/2,13*T+T/2],[44*T+T/2,27*T+T/2]].forEach(([x,y]) => repKits.push({ x, y, active: true, timer: 0, ph: Math.random() * TAU }));
+function repTick(dt) { for (const rk of repKits) { rk.ph += dt * 2.5; if (!rk.active) { rk.timer -= dt; if (rk.timer <= 0) rk.active = true; } } }
+function repDraw(ox, oy) {
+  for (const rk of repKits) {
+    if (!rk.active) continue;
+    const bx = rk.x - ox, by = rk.y - oy, p = .75 + .25 * Math.sin(rk.ph);
+    ctx.globalAlpha = p * .2; ctx.fillStyle = '#44ff88'; ctx.beginPath(); ctx.arc(bx, by, 20, 0, TAU); ctx.fill();
+    ctx.globalAlpha = p * .75; ctx.strokeStyle = '#44ff88'; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 10, by - 10, 20, 20);
+    ctx.fillStyle = '#44ff88'; ctx.fillRect(bx - 2, by - 8, 4, 16); ctx.fillRect(bx - 8, by - 2, 16, 4);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── CAPTURE POINTS ─────────────────────────────────
+const cps = CP_DEFS.slice(0, 3).map((d, i) => ({ ...d, rad: 58, owner: -1, prog: .5, id: i, ph: i * 1.4 }));
+function cpTick(dt) {
+  for (const cp of cps) {
+    cp.ph += dt;
+    // Count team 0 (player + allies) and team 1 inside
+    let t0 = 0, t1 = 0;
+    if (player?.alive && dist(player.x, player.y, cp.x, cp.y) < cp.rad) t0 = 1;
+    for (const b of bots) {
+      if (!b.alive) continue;
+      if (b.team === 0 && dist(b.x, b.y, cp.x, cp.y) < cp.rad) t0 = 1;
+      if (b.team === 1 && dist(b.x, b.y, cp.x, cp.y) < cp.rad) t1 = 1;
+    }
+    const rate = .09 * dt;
+    if (t0 && !t1) cp.prog = Math.min(1, cp.prog + rate);
+    else if (t1 && !t0) cp.prog = Math.max(0, cp.prog - rate);
+    cp.owner = cp.prog >= 1 ? 0 : cp.prog <= 0 ? 1 : -1;
+
+    const bar = document.getElementById('cpb' + cp.id);
+    const own = document.getElementById('cpo' + cp.id);
+    if (!bar) continue;
+    bar.style.width = (cp.prog * 100) + '%';
+    if (cp.owner === 0) { bar.style.background = 'linear-gradient(90deg,#1a8230,#34ba58)'; own.textContent = 'СОЮЗ'; own.style.color = '#34ba58'; }
+    else if (cp.owner === 1) { bar.style.background = 'linear-gradient(90deg,#821a1a,#ba3434)'; own.textContent = 'ВРАГ'; own.style.color = '#ba3434'; }
+    else { bar.style.background = '#384820'; own.textContent = 'НЕЙТР.'; own.style.color = '#586040'; }
+  }
+}
+function cpDraw(ox, oy) {
+  for (const cp of cps) {
+    const bx = cp.x - ox, by = cp.y - oy;
+    const col = cp.owner === 0 ? '36,162,66' : cp.owner === 1 ? '200,52,52' : '162,162,52';
+    const p = .09 + .03 * Math.sin(cp.ph * 1.6);
+    ctx.globalAlpha = p; ctx.fillStyle = `rgb(${col})`; ctx.beginPath(); ctx.arc(bx, by, cp.rad, 0, TAU); ctx.fill();
+    ctx.globalAlpha = .52; ctx.strokeStyle = `rgba(${col},.9)`; ctx.lineWidth = 1.4; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.arc(bx, by, cp.rad, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = .8; ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Oswald'; ctx.textAlign = 'center';
+    ctx.fillText(['α', 'β', 'γ'][cp.id] ?? '?', bx, by + 4);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ── TANK BASE ──────────────────────────────────────
+let UID = 1;
+class Tank {
+  constructor(x, y, team, tkey = 'medium') {
+    this.id = UID++; this.x = x; this.y = y;
+    this.bodyAngle = Math.random() * TAU; this.turretAngle = this.bodyAngle;
+    this.team = team; this.tkey = tkey; this.stats = { ...TYPES[tkey], _team: team };
+    this.hp = this.stats.hp; this.maxHp = this.stats.hp;
+    this.alive = true; this.kills = 0; this.deaths = 0;
+    this.reloadT = 0; this.boostE = this.stats.boostMax;
+    this.flashT = 0; this.deathT = 0; this.trackOff = 0;
+    this.name = 'BOT';
+    this.vx = 0; this.vy = 0; this._px = x; this._py = y;
+    // Colors by team
+    if (team === 0) { this.bC = this.stats.bodyCol; this.tC = this.stats.turrCol; }
+    else { this.bC = '#6b2828'; this.tC = '#541818'; }
+  }
+  takeDamage(dmg, kid) {
+    if (!this.alive) return;
+    this.hp -= dmg; this.flashT = .13; this.recentHit = 2.8;
+    if (this === player) {
+      screenShake(dmg > 22 ? 7 : 3.5, .22);
+      const hf = document.getElementById('hit-flash');
+      hf.style.background = `rgba(200,40,20,${Math.min(.48, dmg / 75)})`;
+      setTimeout(() => hf.style.background = 'rgba(200,40,20,0)', 110);
+    }
+    if (this.hp <= 0) { this.hp = 0; this.die(kid); }
+  }
+  die(kid) {
+    this.alive = false; this.deathT = 0; this.deaths++;
+    pAdd(this.x, this.y, 36, '#ff8822', '#cc3300', 168, 1.2);
+    pAdd(this.x, this.y, 20, '#ffee88', '#ffaa00', 88, .88);
+    pAdd(this.x, this.y, 16, '#666655', '#2a2a18', 55, 2, 7, true);
+    // Find killer
+    const killer = kid === player?.id ? player : bots.find(b => b.id === kid);
+    if (killer) killer.kills++;
+    // Kill feed & streak
+    const kname = killer === player ? playerName : (killer?.team === 0 ? 'СОЮЗ' : 'ВРАГ');
+    const vname = this === player ? playerName : (this.team === 0 ? 'СОЮЗ' : 'ВРАГ');
+    const isMe = killer === player;
+    addKF(kname, vname, isMe);
+    if (killer === player) {
+      player.streakN = (player.streakN || 0) + 1;
+      if (player.streakN >= 3) showStreak(player.streakN);
+      updateHUD();
+    } else if (this === player) {
+      player.streakN = 0;
+    }
+  }
+  repCheck() {
+    for (const rk of repKits) {
+      if (!rk.active) continue;
+      if (dist(this.x, this.y, rk.x, rk.y) < 25) {
+        rk.active = false; rk.timer = 14;
+        const h = Math.round(this.maxHp * .4);
+        this.hp = Math.min(this.maxHp, this.hp + h);
+        pAdd(this.x, this.y, 10, '#44ff88', '#22aa44', 60, .5);
+        if (this === player) spawnDmgNum(this.x, this.y, h, false);
+      }
+    }
+  }
+  moveC(dx, dy) {
+    const r = this.stats.bh * .82;
+    if (!circleVsWalls(this.x + dx, this.y, r)) this.x += dx;
+    if (!circleVsWalls(this.x, this.y + dy, r)) this.y += dy;
+    this.x = clamp(this.x, r, WW - r); this.y = clamp(this.y, r, WH - r);
+  }
+  // ── DRAW ─────────────────────────────────────────
+  draw(ox, oy) {
+    if (!this.alive && this.deathT > 3.5) return;
+    const bx = this.x - ox, by = this.y - oy;
+    const fl = this.flashT > 0;
+    const s = this.stats, bw = s.bw, bh = s.bh;
+    const slp = Math.round(bw * 0.38); // diamond slope amount
+
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(this.bodyAngle);
+
+    if (!this.alive) {
+      ctx.globalAlpha = Math.max(0, 1 - this.deathT / 4.5);
+      ctx.fillStyle = '#221e18'; ctx.fillRect(-bw, -bh, bw * 2, bh * 2);
+      ctx.restore(); return;
+    }
+
+    // Shadow
+    ctx.globalAlpha = .16; ctx.fillStyle = '#000'; ctx.fillRect(-bw + 4, -bh + 4, bw * 2, bh * 2); ctx.globalAlpha = 1;
+
+    // Animated tracks
+    const to = this.trackOff;
+    ctx.fillStyle = fl ? '#ffffff88' : s.trkCol;
+    ctx.fillRect(-bw - 5, -bh, 7, bh * 2); ctx.fillRect(bw - 2, -bh, 7, bh * 2);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    for (let ty = -bh; ty < bh; ty += 8) { const off = ((ty + to) % 8 + 8) % 8; ctx.fillRect(-bw - 5, ty + off, 7, 3); ctx.fillRect(bw - 2, ty + off, 7, 3); }
+
+    // ── DIAMOND / RHOMBUS BODY ─────────────────────
+    ctx.fillStyle = fl ? '#ffffaa' : this.bC;
+    ctx.beginPath();
+    ctx.moveTo(-bw + slp, -bh);   // front-left chamfer
+    ctx.lineTo(bw - slp, -bh);    // front-right chamfer
+    ctx.lineTo(bw, -bh + slp);    // right front corner
+    ctx.lineTo(bw, bh - slp);     // right rear corner
+    ctx.lineTo(bw - slp, bh);     // rear-right chamfer
+    ctx.lineTo(-bw + slp, bh);    // rear-left chamfer
+    ctx.lineTo(-bw, bh - slp);    // left rear corner
+    ctx.lineTo(-bw, -bh + slp);   // left front corner
+    ctx.closePath(); ctx.fill();
+
+    // Front armor plate (sloped, darker)
+    ctx.fillStyle = fl ? '#ffeeaa' : this.tC;
+    ctx.beginPath();
+    ctx.moveTo(-bw + slp, -bh);
+    ctx.lineTo(bw - slp, -bh);
+    ctx.lineTo(bw - slp + 3, -bh + 9);
+    ctx.lineTo(-bw + slp - 3, -bh + 9);
+    ctx.closePath(); ctx.fill();
+
+    // Rear plate
+    ctx.beginPath();
+    ctx.moveTo(-bw + slp, bh);
+    ctx.lineTo(bw - slp, bh);
+    ctx.lineTo(bw - slp + 2, bh - 7);
+    ctx.lineTo(-bw + slp - 2, bh - 7);
+    ctx.closePath(); ctx.fill();
+
+    // Hatch
+    ctx.fillStyle = '#0a080a'; ctx.beginPath(); ctx.arc(0, -3, 4.5, 0, TAU); ctx.fill();
+
+    // Edge highlight (top-left)
+    ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-bw + slp, -bh); ctx.lineTo(bw - slp, -bh);
+    ctx.lineTo(bw, -bh + slp); ctx.stroke();
+
+    ctx.restore();
+
+    // ── TURRET ───────────────────────────────────
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(this.turretAngle);
+    // Turret base (hexagonal)
+    ctx.fillStyle = fl ? '#ffffaa' : this.tC;
+    ctx.beginPath();
+    const ts = 11;
+    for (let a = 0; a < 6; a++) { const ang = a * PI / 3; ctx.lineTo(Math.cos(ang) * ts, Math.sin(ang) * ts); }
+    ctx.closePath(); ctx.fill();
+    // Barrel
+    ctx.fillStyle = fl ? '#ffffcc' : '#141210';
+    ctx.fillRect(0, -3.5, s.brl, 7);
+    ctx.fillRect(s.brl - 2, -3, 11, 6);
+    // Muzzle brake slots
+    ctx.fillStyle = '#030204';
+    ctx.fillRect(s.brl + 7, -4, 5, 8);
+    ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(s.brl, -2, 4, 4);
+    ctx.restore();
+
+    // HP bar
+    if (this.hp < this.maxHp && this.alive) {
+      const hw = 25, hf = this.hp / this.maxHp;
+      ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(bx - hw, by - bh - 15, hw * 2, 5);
+      ctx.fillStyle = hf > .5 ? '#38c038' : hf > .25 ? '#c0c038' : '#c03838';
+      ctx.fillRect(bx - hw, by - bh - 15, hw * 2 * hf, 5);
+    }
+
+    // Team indicator + name
+    if (this !== player) {
+      ctx.fillStyle = this.team === 0 ? '#38c068' : '#e04040';
+      ctx.beginPath(); ctx.arc(bx, by - bh - 22, 3, 0, TAU); ctx.fill();
+      if (this.name) {
+        ctx.fillStyle = 'rgba(0,0,0,.48)'; ctx.fillRect(bx - 20, by - bh - 36, 40, 10);
+        ctx.fillStyle = this.team === 0 ? '#60e080' : '#ff8060';
+        ctx.font = '8px Share Tech Mono'; ctx.textAlign = 'center';
+        ctx.fillText(this.name, bx, by - bh - 28);
+      }
+    }
+    if (this.alive && this.hp / this.maxHp < .35) pSmoke(this.x, this.y);
+  }
+}
+
+// ── BOT AI ─────────────────────────────────────────
+const BNAMES = ['ВОРОН','КОБРА','ВОЛК','ГРОМ','ПУМА','ОРЁЛ','РЫСЬ','ЗУБР','ТИГР','СОКОЛ','ЛИСА','РАПИРА'];
+// Spawn points: allies=left side, enemies=right side
+const ALLY_SP = [
+  { x: 8*T, y: 8*T }, { x: 10*T, y: 5*T }, { x: 6*T, y: 10*T },
+  { x: 12*T, y: 9*T }, { x: 7*T, y: 13*T }, { x: 4*T, y: 5*T },
+];
+const ENEMY_SP = [
+  { x: 52*T, y: 5*T }, { x: 54*T, y: 8*T }, { x: 50*T, y: 8*T },
+  { x: 55*T, y: 11*T }, { x: 52*T, y: 13*T }, { x: 56*T, y: 5*T },
+];
+
+class Bot extends Tank {
+  constructor(x, y, team, tk) {
+    super(x, y, team, tk);
+    this.patT = rnd(1, 3); this.patA = Math.random() * TAU;
+    this.fPhase = 0; this.fDir = Math.random() < .5 ? 1 : -1;
+    this.aimErr = rnd(.06, .16); this.aiT = null;
+    this.recentHit = 0; this.spawnPts = team === 0 ? ALLY_SP : ENEMY_SP;
+    this.state = 'patrol'; // patrol | combat | retreat | cover
+  }
+  findTarget() {
+    let best = null, bd = Infinity;
+    // Allies (team 0) target enemies (team 1); enemies target allies+player
+    const pool = this.team === 0
+      ? bots.filter(b => b.team === 1 && b.alive)
+      : [player, ...bots.filter(b => b.team === 0 && b.alive)].filter(t => t?.alive);
+    for (const t of pool) {
+      const d = dist(this.x, this.y, t.x, t.y);
+      // Prefer low-HP targets (weighting)
+      const score = d - (1 - (t.hp / t.maxHp)) * 80;
+      if (score < bd) { bd = score; best = t; }
+    }
+    return best;
+  }
+  hasLOS(t) { return !hasWallBetween(this.x, this.y, t.x, t.y); }
+
+  update(dt) {
+    if (!this.alive) { this.deathT += dt; if (this.deathT > 5.5) this.tryRespawn(); return; }
+    if (this.flashT > 0) this.flashT -= dt;
+    if (this.reloadT > 0) this.reloadT = Math.max(0, this.reloadT - dt);
+    if (this.recentHit > 0) this.recentHit -= dt;
+
+    // Update velocity tracking
+    this.vx = (this.x - this._px) / dt;
+    this.vy = (this.y - this._py) / dt;
+    this._px = this.x; this._py = this.y;
+
+    this.aiT = this.findTarget();
+    const td = this.aiT ? dist(this.x, this.y, this.aiT.x, this.aiT.y) : Infinity;
+
+    // ── STATE MACHINE ───────────────────────────
+    const hpRatio = this.hp / this.maxHp;
+    if (hpRatio < 0.28 && repKits.some(r => r.active)) {
+      this.state = 'retreat';
+    } else if (this.recentHit > 0 && this.state !== 'combat' && td > 150) {
+      this.state = 'cover';
+    } else if (!this.aiT || td > 530 || !this.hasLOS(this.aiT)) {
+      this.state = 'patrol';
+    } else {
+      this.state = 'combat';
+    }
+
+    if (this.state === 'retreat') this.doRetreat(dt);
+    else if (this.state === 'cover') this.doCover(dt);
+    else if (this.state === 'patrol') this.doPatrol(dt);
+    else this.doCombat(dt, td);
+
+    this.repCheck();
+  }
+
+  doPatrol(dt) {
+    this.patT -= dt;
+    if (this.patT <= 0) { this.patA += (Math.random() - .5) * PI; this.patT = rnd(1.5, 3.5); }
+    const d = angleDiff(this.bodyAngle, this.patA);
+    this.bodyAngle += clamp(d, -this.stats.rot * dt, this.stats.rot * dt);
+    const spd = this.stats.spd * .62 * dt;
+    const dx = Math.cos(this.bodyAngle) * spd, dy = Math.sin(this.bodyAngle) * spd;
+    const r = this.stats.bh * .82;
+    if (circleVsWalls(this.x + dx, this.y, r) || circleVsWalls(this.x, this.y + dy, r)) this.patA += PI / 2 + Math.random() * PI / 2;
+    else { if (!circleVsWalls(this.x + dx, this.y, r)) this.x += dx; if (!circleVsWalls(this.x, this.y + dy, r)) this.y += dy; }
+    this.turretAngle += angleDiff(this.turretAngle, this.bodyAngle) * dt * 2;
+    this.trackOff += dt * 50;
+  }
+
+  doRetreat(dt) {
+    // Find nearest active repair kit
+    let nr = null, nd = Infinity;
+    for (const rk of repKits) { if (!rk.active) continue; const d = dist(this.x, this.y, rk.x, rk.y); if (d < nd) { nd = d; nr = rk; } }
+    if (!nr) { this.doPatrol(dt); return; }
+    const ma = Math.atan2(nr.y - this.y, nr.x - this.x);
+    const diff = angleDiff(this.bodyAngle, ma);
+    this.bodyAngle += clamp(diff, -this.stats.rot * dt, this.stats.rot * dt);
+    const spd = this.stats.spd * .92 * dt;
+    const dx = Math.cos(this.bodyAngle) * spd, dy = Math.sin(this.bodyAngle) * spd;
+    const r = this.stats.bh * .82;
+    if (!circleVsWalls(this.x + dx, this.y, r)) this.x += dx;
+    if (!circleVsWalls(this.x, this.y + dy, r)) this.y += dy;
+    this.trackOff += dt * 58;
+    // Still aim at enemy if visible
+    if (this.aiT) {
+      const aim = Math.atan2(this.aiT.y - this.y, this.aiT.x - this.x);
+      this.turretAngle += angleDiff(this.turretAngle, aim) * dt * 3;
+    }
+  }
+
+  doCover(dt) {
+    if (!this.aiT) { this.doPatrol(dt); return; }
+    // Move perpendicular to enemy direction to get behind cover
+    const toEnemy = Math.atan2(this.aiT.y - this.y, this.aiT.x - this.x);
+    const coverAng = toEnemy + this.fDir * PI / 2;
+    const d = angleDiff(this.bodyAngle, coverAng);
+    this.bodyAngle += clamp(d, -this.stats.rot * dt, this.stats.rot * dt);
+    const spd = this.stats.spd * .7 * dt, r = this.stats.bh * .82;
+    const dx = Math.cos(this.bodyAngle) * spd, dy = Math.sin(this.bodyAngle) * spd;
+    if (!circleVsWalls(this.x + dx, this.y, r)) this.x += dx;
+    if (!circleVsWalls(this.x, this.y + dy, r)) this.y += dy;
+    // Aim turret at enemy
+    const aim = Math.atan2(this.aiT.y - this.y, this.aiT.x - this.x);
+    const td2 = angleDiff(this.turretAngle, aim);
+    this.turretAngle += clamp(td2, -this.stats.rot * 2 * dt, this.stats.rot * 2 * dt);
+    if (this.reloadT <= 0 && Math.abs(td2) < .18 && this.hasLOS(this.aiT)) this.botShoot();
+    this.trackOff += dt * 48;
+  }
+
+  doCombat(dt, td) {
+    const t = this.aiT;
+    this.fPhase += dt * .22;
+    if (td > 145) {
+      // Flanking maneuver toward enemy rear
+      const rearA = t.bodyAngle + PI + this.fDir * this.fPhase;
+      const fx = t.x + Math.cos(rearA) * 170, fy = t.y + Math.sin(rearA) * 170;
+      const ma = Math.atan2(fy - this.y, fx - this.x);
+      const diff = angleDiff(this.bodyAngle, ma);
+      this.bodyAngle += clamp(diff, -this.stats.rot * dt, this.stats.rot * dt);
+      const spd = this.stats.spd * .8 * dt, r = this.stats.bh * .82;
+      const dx = Math.cos(this.bodyAngle) * spd, dy = Math.sin(this.bodyAngle) * spd;
+      if (!circleVsWalls(this.x + dx, this.y, r)) this.x += dx;
+      if (!circleVsWalls(this.x, this.y + dy, r)) this.y += dy;
+    } else {
+      // Strafe at close range
+      const sa = Math.atan2(t.y - this.y, t.x - this.x) + PI / 2 * this.fDir;
+      this.bodyAngle += clamp(angleDiff(this.bodyAngle, sa), -this.stats.rot * dt, this.stats.rot * dt);
+      const spd = this.stats.spd * .38 * dt, r = this.stats.bh * .82;
+      const dx = Math.cos(this.bodyAngle) * spd, dy = Math.sin(this.bodyAngle) * spd;
+      if (!circleVsWalls(this.x + dx, this.y, r)) this.x += dx;
+      if (!circleVsWalls(this.x, this.y + dy, r)) this.y += dy;
+    }
+    // Aim with target prediction (lead the shot)
+    const travelT = dist(this.x, this.y, t.x, t.y) / SHELL_SPD;
+    const px2 = t.x + (t.vx || 0) * travelT;
+    const py2 = t.y + (t.vy || 0) * travelT;
+    const aim = Math.atan2(py2 - this.y, px2 - this.x) + (Math.random() - .5) * this.aimErr;
+    const td2 = angleDiff(this.turretAngle, aim);
+    this.turretAngle += clamp(td2, -this.stats.rot * 2.2 * dt, this.stats.rot * 2.2 * dt);
+    if (this.reloadT <= 0 && Math.abs(td2) < .11) this.botShoot();
+    this.trackOff += dt * 52;
+  }
+
+  botShoot() {
+    if (this.reloadT > 0) return;
+    const mx = this.x + Math.cos(this.turretAngle) * (this.stats.brl + 4);
+    const my = this.y + Math.sin(this.turretAngle) * (this.stats.brl + 4);
+    shootShell(mx, my, this.turretAngle, this.id, { ...this.stats, _team: this.team });
+    this.reloadT = this.stats.reload + rnd(0, .4);
+  }
+
+  tryRespawn() {
+    const rp = this.spawnPts[Math.floor(Math.random() * this.spawnPts.length)];
+    for (const b of bots) if (b !== this && b.alive && dist(b.x, b.y, rp.x, rp.y) < 55) return;
+    this.x = rp.x + rnd(-T * .5, T * .5); this.y = rp.y + rnd(-T * .5, T * .5);
+    if (wallAt(this.x, this.y)) { this.x = rp.x; this.y = rp.y; }
+    this.hp = this.maxHp; this.alive = true; this.deathT = 0; this.reloadT = 0; this.boostE = this.stats.boostMax; this.state = 'patrol';
+  }
+}
+
+// ── PLAYER ─────────────────────────────────────────
+class Player extends Tank {
+  constructor(x, y, tk) {
+    super(x, y, 0, tk);
+    this.streakN = 0;
+  }
+  set name(v) {} // override setter silently
+  get name() { return playerName || 'Я'; }
+
+  respawn(newTkey) {
+    if (newTkey) this.tkey = newTkey;
+    this.stats = { ...TYPES[this.tkey], _team: 0 };
+    this.bC = this.stats.bodyCol; this.tC = this.stats.turrCol;
+    this.maxHp = this.stats.hp;
+    // Find free spawn near top-left
+    const candidates = [
+      { x: 8*T+T/2, y: 6*T+T/2 }, { x: 7*T+T/2, y: 8*T+T/2 },
+      { x: 10*T+T/2, y: 5*T+T/2 }, { x: 5*T+T/2, y: 7*T+T/2 },
+      { x: 9*T+T/2, y: 10*T+T/2 }, { x: 6*T+T/2, y: 4*T+T/2 },
+    ];
+    let sp = candidates[0];
+    for (const c of candidates) {
+      if (wallAt(c.x, c.y)) continue;
+      if (!bots.some(b => b.alive && dist(b.x, b.y, c.x, c.y) < 65)) { sp = c; break; }
+    }
+    this.x = sp.x; this.y = sp.y;
+    this.bodyAngle = 0; this.turretAngle = 0;
+    this.hp = this.stats.hp; this.alive = true; this.reloadT = 0; this.boostE = this.stats.boostMax;
+    this.flashT = 0; this.deathT = 0;
+    shells.length = 0;
+  }
+  update(dt, mx, my) {
+    if (!this.alive) { this.deathT += dt; return; }
+    if (this.flashT > 0) this.flashT -= dt;
+    if (this.reloadT > 0) this.reloadT = Math.max(0, this.reloadT - dt);
+
+    // Velocity tracking for enemy aim prediction
+    this.vx = (this.x - this._px) / dt; this.vy = (this.y - this._py) / dt;
+    this._px = this.x; this._py = this.y;
+
+    const s = this.stats;
+    const boosting = (keys.ShiftLeft || keys.ShiftRight) && this.boostE > 0;
+    if (boosting) this.boostE = Math.max(0, this.boostE - s.boostDrn * dt);
+    else this.boostE = Math.min(s.boostMax, this.boostE + .88 * dt);
+    const spd = boosting ? s.boostSpd : s.spd;
+
+    if (keys.KeyA || keys.ArrowLeft) this.bodyAngle -= s.rot * dt;
+    if (keys.KeyD || keys.ArrowRight) this.bodyAngle += s.rot * dt;
+    let dx = 0, dy = 0;
+    if (keys.KeyW || keys.ArrowUp) { dx = Math.cos(this.bodyAngle) * spd * dt; dy = Math.sin(this.bodyAngle) * spd * dt; }
+    if (keys.KeyS || keys.ArrowDown) { dx = -Math.cos(this.bodyAngle) * spd * .6 * dt; dy = -Math.sin(this.bodyAngle) * spd * .6 * dt; }
+    if (dx || dy) this.trackOff += dt * 55;
+    this.moveC(dx, dy);
+
+    // Turret follows mouse
+    const ta = Math.atan2((my + camY) - this.y, (mx + camX) - this.x);
+    this.turretAngle += clamp(angleDiff(this.turretAngle, ta), -4.8 * dt, 4.8 * dt);
+    this.repCheck();
+    this.deathT = 0;
+  }
+  shoot() {
+    if (!this.alive || this.reloadT > 0) return;
+    const mx = this.x + Math.cos(this.turretAngle) * (this.stats.brl + 4);
+    const my = this.y + Math.sin(this.turretAngle) * (this.stats.brl + 4);
+    shootShell(mx, my, this.turretAngle, this.id, { ...this.stats, _team: 0 });
+    this.reloadT = this.stats.reload;
+  }
+}
+
+// ── GAME STATE ─────────────────────────────────────
+let playerName = 'КОМАНДИР';
+let pendingTankType = null;
+let player = null, bots = [];
+function allTanks() { return player ? [...bots, player] : [...bots]; }
+
+function initGame(tk) {
+  let px = 8*T+T/2, py = 6*T+T/2;
+  for (const c of [{ x: 8*T+T/2, y: 6*T+T/2 }, { x: 9*T+T/2, y: 5*T+T/2 }, { x: 7*T+T/2, y: 7*T+T/2 }]) {
+    if (!wallAt(c.x, c.y)) { px = c.x; py = c.y; break; }
+  }
+  player = new Player(px, py, tk);
+  bots = [];
+  const names = [...BNAMES]; let ni = 0;
+  const tkeys = ['light', 'light', 'medium', 'medium', 'heavy'];
+  // 5 allies (team 0) + 6 enemies (team 1)
+  for (let i = 0; i < 5; i++) {
+    const sp = ALLY_SP[i % ALLY_SP.length];
+    let bx = sp.x + rnd(-T, T), by = sp.y + rnd(-T, T);
+    if (wallAt(bx, by)) { bx = sp.x; by = sp.y; }
+    const b = new Bot(bx, by, 0, tkeys[i % tkeys.length]);
+    b.name = names[ni++ % names.length];
+    bots.push(b);
+  }
+  for (let i = 0; i < 6; i++) {
+    const sp = ENEMY_SP[i % ENEMY_SP.length];
+    let bx = sp.x + rnd(-T, T), by = sp.y + rnd(-T, T);
+    if (wallAt(bx, by)) { bx = sp.x; by = sp.y; }
+    const b = new Bot(bx, by, 1, tkeys[i % tkeys.length]);
+    b.name = names[ni++ % names.length];
+    bots.push(b);
+  }
+}
+
+// ── INPUT ───────────────────────────────────────────
+const keys = {};
+let mouseX = 0, mouseY = 0, mouseDown = false;
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Tab') { e.preventDefault(); toggleSB(true); }
+  if (e.code === 'Space') { e.preventDefault(); if (player) player.shoot(); }
+});
+document.addEventListener('keyup', e => { delete keys[e.code]; if (e.code === 'Tab') toggleSB(false); });
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX; mouseY = e.clientY;
+  const ch = document.getElementById('crosshair');
+  ch.style.left = mouseX + 'px'; ch.style.top = mouseY + 'px';
+});
+gc.addEventListener('mousedown', e => { if (e.button === 0) { mouseDown = true; if (player) player.shoot(); } });
+gc.addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
+gc.addEventListener('contextmenu', e => e.preventDefault());
+
+// ── CAMERA ──────────────────────────────────────────
+let camX = 0, camY = 0, shX = 0, shY = 0, shMag = 0, shLife = 0;
+function screenShake(m, l) { shMag = Math.max(shMag, m); shLife = Math.max(shLife, l); }
+function camTick(dt) {
+  if (!player) return;
+  camX += (player.x - gc.width / 2 - camX) * .12;
+  camY += (player.y - gc.height / 2 - camY) * .12;
+  camX = clamp(camX, 0, WW - gc.width); camY = clamp(camY, 0, WH - gc.height);
+  if (shLife > 0) { shLife -= dt; shMag *= .82; shX = (Math.random() - .5) * shMag; shY = (Math.random() - .5) * shMag; }
+  else { shX = 0; shY = 0; }
+}
+
+// ── DRAW MAP ─────────────────────────────────────────
+// Ground color variants based on tile hash
+const GND_COLS = ['#111808', '#121908', '#101707', '#131a09'];
+const ROCK_COLS = ['#2a2e1e', '#282c1c', '#2c3020'];
+
+function drawMap(ox, oy) {
+  const sc = Math.max(0, Math.floor(ox / T) - 1), ec = Math.min(COLS - 1, Math.ceil((ox + gc.width) / T) + 1);
+  const sr = Math.max(0, Math.floor(oy / T) - 1), er = Math.min(ROWS - 1, Math.ceil((oy + gc.height) / T) + 1);
+
+  for (let r = sr; r <= er; r++) {
+    for (let c = sc; c <= ec; c++) {
+      const sx = c * T - ox, sy = r * T - oy;
+      const h = TDECO[r * COLS + c];
+
+      if (!tiles[r][c]) {
+        // ── GROUND ──────────────────────────────
+        const gv = h % 4;
+        ctx.fillStyle = GND_COLS[gv];
+        ctx.fillRect(sx, sy, T, T);
+
+        // Ground texture: subtle darker patch in center of some tiles
+        if (h % 7 < 2) {
+          ctx.fillStyle = 'rgba(0,0,0,.04)';
+          const pw = 18 + (h >> 6 & 0xf), ph = 14 + (h >> 10 & 0xf);
+          const po = ((h >> 14 & 0xf) / 16 - .5) * 16;
+          const po2 = ((h >> 18 & 0xf) / 16 - .5) * 16;
+          ctx.fillRect(sx + T / 2 - pw / 2 + po, sy + T / 2 - ph / 2 + po2, pw, ph);
+        }
+
+        // Decorations on open tiles only
+        const deco = h % 100;
+        const decX = sx + T / 2 + ((h >> 12 & 0xf) / 16 - .5) * T * .6;
+        const decY = sy + T / 2 + ((h >> 16 & 0xf) / 16 - .5) * T * .6;
+
+        if (deco < 5) {
+          // Rock
+          const rs = 3 + (h >> 4 & 7) * .5;
+          ctx.save(); ctx.translate(decX, decY); ctx.rotate((h >> 8 & 0xff) / 255 * TAU);
+          ctx.fillStyle = ROCK_COLS[h % 3];
+          ctx.beginPath(); ctx.ellipse(0, 0, rs * 1.4, rs, 0, 0, TAU); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = .8;
+          ctx.beginPath(); ctx.arc(-rs * .3, -rs * .3, rs * .5, PI * 1.2, PI * 1.8); ctx.stroke();
+          ctx.restore();
+        } else if (deco < 18) {
+          // Grass tufts
+          ctx.fillStyle = h % 2 ? '#1a2a0e' : '#182608';
+          const gn = 3 + (h >> 4 & 3);
+          for (let gi = 0; gi < gn; gi++) {
+            const ga = (gi / gn * TAU) + (h >> 8 & 0xff) / 255 * TAU;
+            const gr = 2 + (h >> 4 & 3) * .5;
+            const gx = decX + Math.cos(ga) * gr, gy = decY + Math.sin(ga) * gr;
+            ctx.fillRect(gx - .8, gy - 3, 1.5, 4);
+          }
+        } else if (deco < 23) {
+          // Mud/puddle patch
+          ctx.fillStyle = 'rgba(0,0,0,.07)';
+          ctx.beginPath();
+          ctx.ellipse(decX, decY, 5 + (h >> 4 & 7), 4 + (h >> 8 & 5), (h >> 12 & 0xff) / 255 * TAU, 0, TAU);
+          ctx.fill();
+        }
+
+      } else {
+        // ── WALL (STONE BLOCKS) ───────────────────
+        // Base stone color
+        ctx.fillStyle = '#22281a';
+        ctx.fillRect(sx, sy, T, T);
+        // Top surface slightly lighter
+        ctx.fillStyle = '#2a3220';
+        ctx.fillRect(sx + 1, sy + 1, T - 2, T - 5);
+
+        // Stone block grid lines (offset per row)
+        ctx.strokeStyle = '#181e12'; ctx.lineWidth = 1;
+        // Horizontal mortar
+        const mh = sy + T * .5;
+        ctx.beginPath(); ctx.moveTo(sx, mh); ctx.lineTo(sx + T, mh); ctx.stroke();
+        // Vertical mortars (offset every other row)
+        const off = (r % 2) === 0 ? T * .25 : T * .75;
+        ctx.beginPath(); ctx.moveTo(sx + off, sy); ctx.lineTo(sx + off, mh); ctx.stroke();
+        const off2 = (r % 2) === 0 ? T * .75 : T * .25;
+        ctx.beginPath(); ctx.moveTo(sx + off2, mh); ctx.lineTo(sx + off2, sy + T); ctx.stroke();
+
+        // Top-left edge highlight
+        ctx.fillStyle = 'rgba(255,255,255,.045)';
+        ctx.fillRect(sx, sy, T, 2); ctx.fillRect(sx, sy, 2, T);
+        // Bottom-right shadow
+        ctx.fillStyle = 'rgba(0,0,0,.12)';
+        ctx.fillRect(sx + T - 2, sy, 2, T); ctx.fillRect(sx, sy + T - 3, T, 3);
+
+        // Random crack on some wall tiles
+        if (h % 12 === 0) {
+          ctx.strokeStyle = 'rgba(0,0,0,.2)'; ctx.lineWidth = .8;
+          const cx0 = sx + (h >> 4 & 0xf) / 16 * T;
+          const cy0 = sy + (h >> 8 & 0xf) / 16 * T;
+          ctx.beginPath(); ctx.moveTo(cx0, cy0);
+          ctx.lineTo(cx0 + ((h >> 12 & 0xf) / 8 - 1) * 8, cy0 + ((h >> 16 & 0xf) / 8 - 1) * 8); ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // Craters on ground
+  for (let i = craters.length - 1; i >= 0; i--) {
+    const cr = craters[i]; cr.l -= .016; if (cr.l <= 0) { craters.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(.4, cr.l / 8) * .45; ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(cr.x - ox, cr.y - oy, 5, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+}
+
+// ── ARMOR DIRECTION INDICATOR ──────────────────────
+function drawArmorInd() {
+  if (!player?.alive) return;
+  armorCtx.clearRect(0, 0, 64, 64);
+  armorCtx.save(); armorCtx.translate(32, 32); armorCtx.rotate(player.bodyAngle + PI / 2);
+  const s = player.stats;
+  // Front (strong, green)
+  armorCtx.beginPath(); armorCtx.moveTo(0, 0); armorCtx.arc(0, 0, 26, -PI * .38, PI * .38); armorCtx.closePath();
+  armorCtx.fillStyle = 'rgba(40,180,70,.5)'; armorCtx.fill();
+  armorCtx.strokeStyle = 'rgba(40,200,80,.8)'; armorCtx.lineWidth = 1.5; armorCtx.stroke();
+  // Sides (medium, yellow)
+  armorCtx.beginPath(); armorCtx.moveTo(0, 0); armorCtx.arc(0, 0, 20, PI * .42, PI * .58); armorCtx.closePath();
+  armorCtx.fillStyle = 'rgba(200,200,30,.4)'; armorCtx.fill();
+  armorCtx.beginPath(); armorCtx.moveTo(0, 0); armorCtx.arc(0, 0, 20, -PI * .58, -PI * .42); armorCtx.closePath();
+  armorCtx.fillStyle = 'rgba(200,200,30,.4)'; armorCtx.fill();
+  // Rear (weak, red)
+  armorCtx.beginPath(); armorCtx.moveTo(0, 0); armorCtx.arc(0, 0, 18, PI * .62, PI * 1.38); armorCtx.closePath();
+  armorCtx.fillStyle = 'rgba(210,50,30,.55)'; armorCtx.fill();
+  armorCtx.strokeStyle = 'rgba(240,70,50,.8)'; armorCtx.stroke();
+  // Mini tank body
+  const bw = s.bw * .55, bh = s.bh * .55, sl = Math.round(bw * .38);
+  armorCtx.fillStyle = s.bodyCol;
+  armorCtx.beginPath();
+  armorCtx.moveTo(-bw + sl, -bh); armorCtx.lineTo(bw - sl, -bh);
+  armorCtx.lineTo(bw, -bh + sl); armorCtx.lineTo(bw, bh - sl);
+  armorCtx.lineTo(bw - sl, bh); armorCtx.lineTo(-bw + sl, bh);
+  armorCtx.lineTo(-bw, bh - sl); armorCtx.lineTo(-bw, -bh + sl);
+  armorCtx.closePath(); armorCtx.fill();
+  armorCtx.restore();
+}
+
+// ── MINIMAP ────────────────────────────────────────
+function drawMM() {
+  const mw = 168, mh = 112, sx = mw / WW, sy = mh / WH;
+  mmc.fillStyle = '#040804'; mmc.fillRect(0, 0, mw, mh);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+    if (tiles[r][c]) { mmc.fillStyle = '#131d0c'; mmc.fillRect(c * T * sx, r * T * sy, T * sx + 1, T * sy + 1); }
+  for (const cp of cps) {
+    mmc.fillStyle = cp.owner === 0 ? '#38c058' : cp.owner === 1 ? '#c03838' : '#9a9a28';
+    mmc.beginPath(); mmc.arc(cp.x * sx, cp.y * sy, 3, 0, TAU); mmc.fill();
+  }
+  for (const b of bots) {
+    if (!b.alive) continue;
+    mmc.fillStyle = b.team === 0 ? '#38d068' : '#e04040';
+    mmc.fillRect(b.x * sx - 2, b.y * sy - 2, 4, 4);
+  }
+  if (player?.alive) {
+    mmc.fillStyle = '#88ff38'; mmc.beginPath(); mmc.arc(player.x * sx, player.y * sy, 4, 0, TAU); mmc.fill();
+    mmc.strokeStyle = '#88ff38'; mmc.lineWidth = 1;
+    mmc.beginPath(); mmc.moveTo(player.x * sx, player.y * sy);
+    mmc.lineTo(player.x * sx + Math.cos(player.bodyAngle) * 8, player.y * sy + Math.sin(player.bodyAngle) * 8); mmc.stroke();
+  }
+  mmc.strokeStyle = 'rgba(130,190,80,.22)'; mmc.lineWidth = .5;
+  mmc.strokeRect(camX * sx, camY * sy, gc.width * sx, gc.height * sy);
+}
+
+// ── HUD ────────────────────────────────────────────
+const RANKS = ['РЯД.','ЕФР.','МЛ.СРЖ','СРЖ','СТ.СРЖ','ЛТ','КПТ','МЙР','ПЛК','ГЕН'];
+const KILLS_R = [0, 2, 5, 9, 15, 22, 32, 46, 65, 88];
+let gameTime = 0;
+function updateHUD() {
+  if (!player) return;
+  const hp = Math.max(0, player.hp), hf = hp / player.maxHp;
+  document.getElementById('hp-i').style.width = (hf * 100) + '%';
+  document.getElementById('hp-i').style.background = hf > .5 ? 'linear-gradient(90deg,#247818,#50b820)' : hf > .25 ? 'linear-gradient(90deg,#787818,#b8b820)' : 'linear-gradient(90deg,#781818,#b83020)';
+  document.getElementById('hp-txt').textContent = hp + '/' + player.maxHp;
+  document.getElementById('boost-i').style.width = (player.boostE / player.stats.boostMax * 100) + '%';
+  const rf = player.reloadT <= 0 ? 1 : 1 - player.reloadT / player.stats.reload;
+  document.getElementById('reload-i').style.width = (rf * 100) + '%';
+  document.getElementById('reload-lbl').textContent = rf >= 1 ? 'ГОТОВ ●' : 'ПЕРЕЗАРЯДКА...';
+  document.getElementById('kills-v').textContent = player.kills;
+  let rank = 0; for (let r = KILLS_R.length - 1; r >= 0; r--) if (player.kills >= KILLS_R[r]) { rank = r; break; }
+  document.getElementById('rank-v').textContent = RANKS[rank] || 'РЯД.';
+  const m = Math.floor(gameTime / 60), secs = Math.floor(gameTime % 60);
+  document.getElementById('time-v').textContent = m + ':' + (secs < 10 ? '0' : '') + secs;
+  const maxA = 3, loaded = rf >= 1 ? maxA : Math.floor(rf * maxA);
+  document.getElementById('ammo').innerHTML = Array.from({ length: maxA }, (_, i) => `<div class="pip${i < loaded ? '' : ' empty'}"></div>`).join('');
+}
+function addKF(killer, victim, isMe = false, isRic = false) {
+  const f = document.getElementById('kf');
+  const el = document.createElement('div');
+  el.className = 'kfe' + (isMe ? ' me' : '') + (isRic ? ' ric' : '');
+  el.textContent = `${killer} ▸ ${victim}`;
+  f.appendChild(el); setTimeout(() => el.remove && el.remove(), 4000);
+}
+let sbTO;
+function toggleSB(show) {
+  const sb = document.getElementById('scoreboard'); sb.style.display = show ? 'block' : 'none';
+  if (show) {
+    const all = allTanks().sort((a, b) => b.kills - a.kills);
+    document.getElementById('sb-rows').innerHTML = all.map(t => {
+      const me = t === player, ally = t.team === 0 && !me;
+      const cls = me ? 'sb-me' : ally ? 'sb-ally' : '';
+      const teamStr = t.team === 0 ? '🟢' : '🔴';
+      return `<div class="sb-row ${cls}"><span>${me ? '► ' : ''}${t.name}</span><span>${teamStr}</span><span>${t.kills}</span><span>${t.deaths}</span><span>${t.kills * 100 - t.deaths * 25}</span></div>`;
+    }).join('');
+  }
+}
+let streakTO;
+function showStreak(n) {
+  const msgs = { 3: 'DOUBLE KILL!', 4: 'TRIPLE KILL!', 5: 'MEGA KILL!', 6: 'ULTRA KILL!' };
+  const el = document.getElementById('streak');
+  el.textContent = msgs[n] || 'MONSTER KILL!'; el.style.opacity = '1';
+  clearTimeout(streakTO); streakTO = setTimeout(() => el.style.opacity = '0', 1900);
+}
+let ricTO;
+function showRicochetMsg() {
+  const el = document.getElementById('ric-msg');
+  el.style.opacity = '1';
+  clearTimeout(ricTO); ricTO = setTimeout(() => el.style.opacity = '0', 1400);
+  addKF('', 'РИКОШЕТ!', false, true);
+}
+
+let deathShown = false;
+function showDeathScreen() {
+  document.getElementById('death-screen').style.display = 'flex';
+  document.getElementById('death-info').textContent = 'УБИЙСТВ В ЖИЗНИ: ' + (player?.kills ?? 0);
+  buildDeathTankSel();
+}
+function respawnPlayer() {
+  document.getElementById('death-screen').style.display = 'none';
+  if (player) player.respawn(pendingTankType || player.tkey);
+  pendingTankType = null;
+  deathShown = false;
+}
+window.respawnPlayer = respawnPlayer;
+
+// ── DEATH SCREEN TANK SELECTOR ──────────────────────
+function buildDeathTankSel() {
+  const cont = document.getElementById('death-tank-sel');
+  cont.innerHTML = '';
+  for (const [key, st] of Object.entries(TYPES)) {
+    const btn = document.createElement('div');
+    btn.className = 'dt-card' + (key === (player?.tkey || 'medium') ? ' sel' : '');
+    btn.innerHTML = `<div>${st.name}</div><div class="dt-sub">${st.desc}</div>`;
+    btn.addEventListener('click', () => {
+      pendingTankType = key;
+      cont.querySelectorAll('.dt-card').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+    });
+    cont.appendChild(btn);
+  }
+}
+
+// ── SELECT SCREEN ──────────────────────────────────
+let selType = 'medium';
+function buildSelect() {
+  const cont = document.getElementById('card-cont');
+  for (const [key, st] of Object.entries(TYPES)) {
+    const card = document.createElement('div');
+    card.className = 'tank-card' + (key === 'medium' ? ' sel' : '');
+    card.dataset.t = key;
+    // Preview canvas
+    const cv = document.createElement('canvas'); cv.width = 86; cv.height = 86;
+    const c = cv.getContext('2d'); c.translate(43, 43);
+    const slp = Math.round(st.bw * .38);
+    c.fillStyle = st.bodyCol;
+    c.beginPath();
+    c.moveTo(-st.bw + slp, -st.bh); c.lineTo(st.bw - slp, -st.bh);
+    c.lineTo(st.bw, -st.bh + slp); c.lineTo(st.bw, st.bh - slp);
+    c.lineTo(st.bw - slp, st.bh); c.lineTo(-st.bw + slp, st.bh);
+    c.lineTo(-st.bw, st.bh - slp); c.lineTo(-st.bw, -st.bh + slp);
+    c.closePath(); c.fill();
+    c.fillStyle = st.turrCol; c.beginPath(); c.arc(0, 0, 9, 0, TAU); c.fill();
+    c.fillStyle = '#141210'; c.fillRect(0, -2.5, st.brl * .65, 5);
+    card.appendChild(cv);
+    card.innerHTML += `<h3>${st.name}</h3><div class="tank-desc">${st.desc}</div>`;
+    const div = document.createElement('div'); div.style.cssText = 'width:100%;display:flex;flex-direction:column;gap:3px;';
+    for (const [lbl, val, mx] of [['БРОНЯ', st.hp, 155], ['СКОРОСТЬ', st.spd, 188], ['ПЕРЕЗАРЯДКА', 3.5 - st.reload, 3], ['ДАМАГ', st.dmg, 50]]) {
+      div.innerHTML += `<div class="stat-row"><span class="stat-lbl">${lbl}</span><div class="stat-bar"><div class="stat-fill" style="width:${clamp(val / mx, 0, 1) * 100}%"></div></div></div>`;
+    }
+    card.appendChild(div);
+    card.addEventListener('click', () => {
+      document.querySelectorAll('#card-cont .tank-card').forEach(c => c.classList.remove('sel'));
+      card.classList.add('sel'); selType = key;
+    });
+    cont.appendChild(card);
+  }
+  document.getElementById('start-btn').addEventListener('click', () => {
+    document.getElementById('select-screen').style.display = 'none';
+    initGame(selType); gameRunning = true;
+  });
+}
+
+// ── NICK SCREEN ────────────────────────────────────
+function buildNickScreen() {
+  const inp = document.getElementById('nick-input');
+  const btn = document.getElementById('nick-btn');
+  function proceed() {
+    const v = inp.value.trim().toUpperCase();
+    playerName = v || 'КОМАНДИР';
+    document.getElementById('nick-screen').style.display = 'none';
+    document.getElementById('select-screen').style.display = 'flex';
+  }
+  btn.addEventListener('click', proceed);
+  inp.addEventListener('keydown', e => { if (e.code === 'Enter') proceed(); });
+  inp.focus();
+}
+
+// ── MAIN LOOP ──────────────────────────────────────
+let gameRunning = false, lastT = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((ts - lastT) / 1000, .05); lastT = ts;
+  if (!gameRunning) return;
+  gameTime += dt;
+
+  ctx.fillStyle = '#0a1008'; ctx.fillRect(0, 0, gc.width, gc.height);
+
+  camTick(dt);
+  if (player) player.update(dt, mouseX, mouseY);
+  if (mouseDown && player?.reloadT <= 0) player.shoot();
+  for (const b of bots) b.update(dt);
+  shellsTick(dt); pTick(dt); repTick(dt); cpTick(dt);
+
+  if (player && !player.alive && !deathShown && player.deathT > 1.4) { deathShown = true; showDeathScreen(); }
+
+  const ox = Math.round(camX + shX), oy = Math.round(camY + shY);
+  drawMap(ox, oy);
+  cpDraw(ox, oy);
+  repDraw(ox, oy);
+  pDraw(ox, oy);
+  shellsDraw(ox, oy);
+  [...bots, player].filter(Boolean).sort((a, b) => a.y - b.y).forEach(t => t.draw(ox, oy));
+
+  updateHUD(); drawMM(); drawArmorInd();
+}
+
+buildNickScreen();
+buildSelect();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
